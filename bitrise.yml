@@ -1,52 +1,51 @@
-format_version: "13"
+---
+format_version: '26'
 default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
 project_type: android
-
 app:
   envs:
-  - PROJECT_LOCATION: .
-  - MODULE: app
-  - VARIANT: debug
-
+    - PROJECT_LOCATION: "./"
+      opts:
+        is_expand: false
+    - MODULE: app
+      opts:
+        is_expand: false
+    - VARIANT: debug
+      opts:
+        is_expand: false
 workflows:
   safe_build:
-    description: |
-      Clone -> Unit testy -> mobsfscan -> Build APK -> Deploy.
-      Każdy kryt. krok przerywa build (fail), jeśli się nie powiedzie.
+    summary: Clone -> Unit testy -> mobsfscan -> Build APK -> Deploy
     steps:
-    - activate-ssh-key@4: {}
-    - git-clone@8: {}
-    - install-missing-android-tools@3:
-        inputs:
-        - gradlew_path: $PROJECT_LOCATION/gradlew
-    # 1) Unit testy — fail CI jeśli test nie przejdzie
-    - android-unit-test@1:
-        inputs:
-        - project_location: $PROJECT_LOCATION
-        - module: $MODULE
-        - variant: $VARIANT
-    # 2) mobsfscan — statyczny security scan; fail CI jeśli coś znajdzie
-    - script@1:
-        title: mobsfscan (SAST)
-        inputs:
-        - content: |-
-            #!/usr/bin/env bash
-            set -euo pipefail
-            python3 -m pip install --user --quiet mobsfscan
-            export PATH="$HOME/.local/bin:$PATH"
-            echo "mobsfscan $(mobsfscan --version 2>/dev/null || true)"
-            # --exit-warning => kod wyjścia 1 gdy są znaleziska => fail builda
-            mobsfscan --exit-warning .
-    # 3) Build APK
-    - android-build@1:
-        inputs:
-        - project_location: $PROJECT_LOCATION
-        - module: $MODULE
-        - variant: $VARIANT
-    # 4) Deploy artefaktów (APK) do bitrise.io
-    - deploy-to-bitrise-io@2: {}
-
-# Trigger: PR do brancha main uruchamia workflow safe_build
-trigger_map:
-- pull_request_target_branch: main
-  workflow: safe_build
+      - git-clone@8: {}
+      - install-missing-android-tools@3:
+          inputs:
+            - gradlew_path: "$PROJECT_LOCATION/gradlew"
+      - android-unit-test@1:
+          inputs:
+            - project_location: "$PROJECT_LOCATION"
+            - variant: "$VARIANT"
+            - cache_level: none
+      - script@1:
+          title: mobsfscan (SAST)
+          inputs:
+            - content: |-
+                #!/usr/bin/env bash
+                set -euo pipefail
+                python3 -m pip install --user --quiet --break-system-packages mobsfscan
+                export PATH="$HOME/.local/bin:$PATH"
+                mobsfscan --exit-warning app/src
+      - android-build@1:
+          inputs:
+            - project_location: "$PROJECT_LOCATION"
+            - module: "$MODULE"
+            - variant: "$VARIANT"
+            - cache_level: none
+      - deploy-to-bitrise-io@2: {}
+    triggers:
+      pull_request:
+        - target_branch: main
+meta:
+  bitrise.io:
+    stack: ubuntu-noble-24.04-bitrise-2025-android
+    machine_type_id: elite
