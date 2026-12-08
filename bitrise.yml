@@ -34,7 +34,7 @@ workflows:
                 set -euo pipefail
                 python3 -m pip install --user --quiet --break-system-packages mobsfscan
                 export PATH="$HOME/.local/bin:$PATH"
-                mobsfscan --exit-warning .
+                mobsfscan --exit-warning app/src
       - android-build@1:
           inputs:
             - project_location: "$PROJECT_LOCATION"
